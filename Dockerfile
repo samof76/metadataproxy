@@ -1,19 +1,17 @@
-FROM python:3.13-slim
+FROM golang:1.24-alpine AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-
-RUN mkdir /srv/metadataproxy
-WORKDIR /srv/metadataproxy
-
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --extra wsgi
-
-COPY config/gunicorn.conf /etc/gunicorn/gunicorn.conf
-COPY config/logging.conf /etc/metadataproxy/logging.conf
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 
 COPY . .
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /metadataproxy ./cmd/metadataproxy
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=builder /metadataproxy /metadataproxy
 
 EXPOSE 8000
 VOLUME ["/var/run/docker.sock"]
 
-CMD ["/bin/sh", "run-server.sh"]
+ENTRYPOINT ["/metadataproxy"]

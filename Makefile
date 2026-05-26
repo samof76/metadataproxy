@@ -1,13 +1,22 @@
-# bash needed for pipefail
-SHELL := /bin/bash
+BINARY := metadataproxy
+GOFLAGS := -trimpath -ldflags="-s -w"
 
-test: test_lint test_unit
+.PHONY: build test lint fmt clean docker
 
-test_lint:
-	uv run ruff check .
+build:
+	go build $(GOFLAGS) -o bin/$(BINARY) ./cmd/metadataproxy
 
-test_unit:
-	uv run pytest
+test:
+	go test ./...
+
+lint:
+	go vet ./...
 
 fmt:
-	uv run ruff format .
+	gofmt -w .
+
+clean:
+	rm -rf bin/
+
+docker:
+	docker build -t metadataproxy .
