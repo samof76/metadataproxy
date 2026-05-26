@@ -1,18 +1,19 @@
-FROM python:3.6
+FROM python:3.13-slim
+
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
 
 RUN mkdir /srv/metadataproxy
-COPY requirements.txt requirements_wsgi.txt /srv/metadataproxy/
-RUN pip --no-cache-dir install -r /srv/metadataproxy/requirements.txt && \
-    pip --no-cache-dir install -r /srv/metadataproxy/requirements_wsgi.txt
+WORKDIR /srv/metadataproxy
 
-RUN mkdir -p /etc/gunicorn /etc/metadataproxy
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --extra wsgi
+
 COPY config/gunicorn.conf /etc/gunicorn/gunicorn.conf
 COPY config/logging.conf /etc/metadataproxy/logging.conf
 
-COPY . /srv/metadataproxy/
+COPY . .
 
 EXPOSE 8000
 VOLUME ["/var/run/docker.sock"]
 
-WORKDIR /srv/metadataproxy
 CMD ["/bin/sh", "run-server.sh"]
